@@ -1,0 +1,111 @@
+name: Build APK
+
+# من تبويب Actions: اختار "Build APK" ثم Run workflow، املأ الخانات، وبعد دقيقتين
+# هتلاقي الـAPK في Artifacts تحت اسم "apk".
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: 'اسم التطبيق (اللي هيظهر تحت الأيقونة)'
+        required: true
+        default: 'تطبيقي'
+      start_url:
+        description: 'لينك الموقع — سيبه فاضي لو هتستخدم ملف HTML'
+        required: false
+        default: ''
+      html_file:
+        description: 'مسار ملف HTML جوه المستودع (مثال: web/index.html)'
+        required: false
+        default: ''
+      app_id:
+        description: 'معرف التطبيق بالإنجليزي، فريد لكل تطبيق (مثال: com.ziad.maktabti) — لو سايبه زي ما هو، التطبيقات هتتغطى فوق بعض'
+        required: false
+        default: 'com.webtoapk.app'
+      icon_file:
+        description: 'مسار صورة الأيقونة PNG جوه المستودع (مثال: web/icon.png)'
+        required: false
+        default: ''
+      theme_color:
+        description: 'لون التطبيق hex (مثال: #1565C0)'
+        required: false
+        default: '#1565C0'
+      splash_color:
+        description: 'لون شاشة البداية (فاضي = نفس لون التطبيق)'
+        required: false
+        default: ''
+      internal_hosts:
+        description: 'نطاقات زيادة تفتح جوه التطبيق، مفصولة بفاصلة (مثال: accounts.google.com)'
+        required: false
+        default: ''
+      enable_external:
+        description: 'فتح اللينكات الخارجية في تطبيقات الجهاز'
+        type: boolean
+        default: true
+      enable_downloads:
+        description: 'تحميل الملفات باسمها الصح'
+        type: boolean
+        default: true
+      enable_file_chooser:
+        description: 'رفع ملفات من الموقع'
+        type: boolean
+        default: true
+      enable_share:
+        description: 'زرار مشاركة اللينك'
+        type: boolean
+        default: true
+      enable_back:
+        description: 'زر الرجوع يتنقل جوه الموقع'
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: تنزيل الكود
+        uses: actions/checkout@v4
+
+      - name: تنصيب Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: تنصيب أدوات أندرويد
+        uses: android-actions/setup-android@v3
+
+      - name: تنصيب منصة أندرويد 34
+        run: |
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          echo "SDK جاهز: $ANDROID_HOME"
+
+      - name: تجهيز الإعدادات من المدخلات
+        env:
+          APP_NAME: ${{ inputs.app_name }}
+          START_URL: ${{ inputs.start_url }}
+          HTML_FILE: ${{ inputs.html_file }}
+          ICON_FILE: ${{ inputs.icon_file }}
+          APP_ID: ${{ inputs.app_id }}
+          THEME_COLOR: ${{ inputs.theme_color }}
+          SPLASH_COLOR: ${{ inputs.splash_color }}
+          INTERNAL_HOSTS: ${{ inputs.internal_hosts }}
+          ENABLE_EXTERNAL: ${{ inputs.enable_external }}
+          ENABLE_DOWNLOADS: ${{ inputs.enable_downloads }}
+          ENABLE_FILE_CHOOSER: ${{ inputs.enable_file_chooser }}
+          ENABLE_SHARE: ${{ inputs.enable_share }}
+          ENABLE_BACK: ${{ inputs.enable_back }}
+        run: bash scripts/configure.sh
+
+      - name: بناء الـAPK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: رفع الـAPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
